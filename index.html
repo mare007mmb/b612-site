@@ -1,0 +1,1206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>B612 — Security research for cross-chain systems</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="description" content="B612 is a web3 security research agency specialising in cross-chain systems — bridges, messaging layers, and the integrations that hold multi-chain protocols together." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  @font-face {
+    font-family: 'Clash Display';
+    src: url('assets/fonts/ClashDisplay-Medium.woff2') format('woff2'),
+         url('assets/fonts/ClashDisplay-Medium.woff') format('woff');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Clash Display';
+    src: url('assets/fonts/ClashDisplay-Semibold.woff2') format('woff2'),
+         url('assets/fonts/ClashDisplay-Semibold.woff') format('woff');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+  }
+</style>
+<style>
+  /* =================== TOKENS =================== */
+  :root {
+    --bg:       #0a0a0b;
+    --bg-2:     #111114;
+    --bg-3:     #16161b;
+    --ink:      #f4f4f5;
+    --ink-2:    #c8c8cf;
+    --muted:    #7a7a85;
+    --muted-2:  #5a5a64;
+    --line:     #1f1f25;
+    --line-2:   #2a2a32;
+    --accent:   #6d4cff;
+    --accent-2: #4dd4e0;
+    --hi-bg:    rgba(109,76,255,0.12);
+    --radius:   14px;
+    --max:      1320px;
+    --pad-x:    clamp(20px, 4vw, 56px);
+    --display:  'Clash Display', 'Inter', system-ui, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    font-feature-settings: "ss01","cv11";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    line-height: 1.5;
+  }
+
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-feature-settings: "zero" 1, "ss01" 1;
+  }
+
+  .wrap {
+    max-width: var(--max);
+    margin: 0 auto;
+    padding-left: var(--pad-x);
+    padding-right: var(--pad-x);
+  }
+
+  /* =================== NAV =================== */
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    background: rgba(10,10,11,0.65);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .nav-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 14px; padding-bottom: 14px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    text-decoration: none; color: var(--ink);
+  }
+  .brand-logo {
+    height: 26px; width: auto; display: block;
+  }
+
+  .nav-links { display: flex; align-items: center; gap: 34px; }
+  .nav-links a {
+    color: var(--ink-2); text-decoration: none;
+    font-size: 14px; font-weight: 500;
+    transition: color .15s ease;
+  }
+  .nav-links a:hover { color: var(--ink); }
+
+  .nav-cta {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px; border-radius: 999px;
+    background: var(--ink); color: var(--bg);
+    font-size: 14px; font-weight: 600; text-decoration: none;
+    transition: transform .15s ease, background .15s ease;
+  }
+  .nav-cta:hover { transform: translateY(-1px); background: #fff; }
+  .nav-cta .arr {
+    font-family: "JetBrains Mono", monospace; font-size: 13px;
+  }
+
+  /* =================== HERO =================== */
+  .hero {
+    position: relative;
+    height: 580px; min-height: 580px;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .hero-video {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 30% 35%, rgba(109,76,255,0.35), transparent 60%),
+      radial-gradient(ellipse 60% 40% at 75% 70%, rgba(77,212,224,0.18), transparent 60%),
+      linear-gradient(180deg, #0d0a1a 0%, #060509 60%, #000 100%);
+    animation: heroDrift 18s ease-in-out infinite alternate;
+  }
+  .hero-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 30%, transparent 80%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 30%, transparent 80%);
+  }
+  .hero-noise {
+    position: absolute; inset: 0;
+    opacity: .35; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  .hero-vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(0,0,0,0.55) 0%, transparent 25%, transparent 55%, rgba(0,0,0,0.85) 100%),
+      radial-gradient(ellipse 90% 70% at 50% 50%, transparent 40%, rgba(0,0,0,0.55) 100%);
+  }
+  .hero-watermark {
+    position: absolute; inset: 0;
+    background-image: url('assets/b612-pattern.png');
+    background-size: 900px auto;
+    background-repeat: repeat;
+    background-position: center;
+    opacity: 0.18;
+    pointer-events: none; z-index: 1;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 20%, transparent 90%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 20%, transparent 90%);
+    mix-blend-mode: screen;
+  }
+
+  @keyframes heroDrift {
+    0%   { transform: scale(1.02) translate3d(0,0,0);        filter: hue-rotate(0deg); }
+    100% { transform: scale(1.08) translate3d(-2%, -1%, 0);  filter: hue-rotate(-12deg); }
+  }
+
+  .hero-inner {
+    position: relative; z-index: 2;
+    height: 580px;
+    max-width: var(--max); margin: 0 auto; padding: 0 var(--pad-x);
+  }
+
+  /* Bottom-left hero content (per brief) */
+  .hero-content {
+    position: absolute; left: var(--pad-x); bottom: 56px; right: var(--pad-x);
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 48px;
+  }
+  .hero-text { max-width: 880px; }
+
+  .hero-eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--ink-2); margin-bottom: 22px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .hero-eyebrow::before {
+    content: ""; width: 28px; height: 1px;
+    background: var(--ink-2); display: inline-block;
+  }
+
+  .hero h1 {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(48px, 6.4vw, 96px);
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .hero h1 em {
+    font-style: normal;
+    color: var(--ink);
+    background: linear-gradient(180deg, transparent 65%, var(--hi-bg) 65% 95%, transparent 95%);
+    padding: 0 .06em;
+  }
+
+  .hero-ctas {
+    display: flex; gap: 12px; align-items: center; margin-top: 32px;
+  }
+
+  /* Active engagements card */
+  .hero-now {
+    width: 320px; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(15,15,20,0.6);
+    backdrop-filter: blur(14px);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  .hero-now .label {
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+  }
+  .hero-now .label .live {
+    width: 7px; height: 7px; border-radius: 50%; background: #5cdf90;
+    box-shadow: 0 0 0 3px rgba(92,223,144,0.18);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .hero-now .item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 0; border-top: 1px solid rgba(255,255,255,0.06);
+    font-size: 13px;
+  }
+  .hero-now .item:first-of-type { border-top: none; }
+  .hero-now .item .name { color: var(--ink-2); font-weight: 500; }
+  .hero-now .item .meta {
+    color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 11px;
+  }
+
+  .scroll-cue {
+    position: absolute; left: var(--pad-x); bottom: 24px;
+    display: flex; align-items: center; gap: 8px;
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    color: var(--muted); letter-spacing: .15em; text-transform: uppercase;
+  }
+  .scroll-cue .bar {
+    width: 24px; height: 1px; background: var(--muted);
+    position: relative; overflow: hidden;
+  }
+  .scroll-cue .bar::after {
+    content: ""; position: absolute; inset: 0; background: var(--ink);
+    animation: cue 2.4s ease-in-out infinite;
+  }
+
+  @keyframes cue {
+    0%   { transform: translateX(-100%); }
+    50%  { transform: translateX(0); }
+    100% { transform: translateX(100%); }
+  }
+  @keyframes pulse { 50% { opacity: .45; } }
+
+  /* =================== BUTTONS =================== */
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 22px; border-radius: 999px;
+    font-size: 15px; font-weight: 600;
+    text-decoration: none; cursor: pointer; border: 1px solid transparent;
+    transition: transform .15s ease, background .15s ease, border-color .15s ease;
+    font-family: inherit;
+  }
+  .btn .arr {
+    font-family: "JetBrains Mono", monospace; font-size: 14px;
+    transition: transform .2s ease;
+  }
+  .btn:hover .arr { transform: translateX(3px); }
+
+  .btn-primary {
+    background: var(--accent); color: #fff;
+    box-shadow: 0 10px 36px -12px rgba(109,76,255,0.7), inset 0 0 0 1px rgba(255,255,255,0.15);
+  }
+  .btn-primary:hover { transform: translateY(-1px); background: #7d5fff; }
+
+  .btn-ghost {
+    background: rgba(255,255,255,0.06); color: var(--ink);
+    border-color: rgba(255,255,255,0.16);
+    backdrop-filter: blur(8px);
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+
+  /* =================== SECTIONS =================== */
+  .section {
+    padding: 120px 0;
+    border-top: 1px solid var(--line);
+  }
+  .section-head {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 40px; margin-bottom: 56px;
+  }
+  .eyebrow {
+    font-family: "JetBrains Mono", monospace; font-size: 12px;
+    letter-spacing: .18em; text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
+  }
+  .eyebrow::before { content: ""; width: 24px; height: 1px; background: var(--muted); }
+
+  .section h2 {
+    margin: 0;
+    font-family: var(--display);
+    font-size: clamp(32px, 3.6vw, 52px); line-height: 1.05;
+    letter-spacing: -0.02em; font-weight: 600; max-width: 760px;
+    text-wrap: balance;
+  }
+  .section .lead {
+    color: var(--ink-2); font-size: 16px; line-height: 1.55;
+    max-width: 520px; margin: 0;
+  }
+
+  /* =================== TRUSTED BY =================== */
+  .trusted {
+    padding: 60px 0;
+    border-top: 1px solid var(--line);
+  }
+  .trusted-label {
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    letter-spacing: .18em; text-transform: uppercase; color: var(--muted);
+    margin-bottom: 24px;
+  }
+  .logo-strip {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px;
+    align-items: center;
+  }
+  .logo-cell {
+    height: 84px; border: 1px solid var(--line); border-radius: 10px;
+    display: grid; place-items: center;
+    padding: 14px 18px;
+    transition: border-color .2s, background .2s;
+  }
+  .logo-cell img {
+    max-width: 100%; max-height: 100%;
+    width: auto; height: auto;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
+    opacity: .65;
+    transition: opacity .2s ease;
+  }
+  .logo-cell img.color { filter: none; opacity: 1; }
+  .logo-cell:hover { border-color: var(--line-2); background: var(--bg-2); }
+  .logo-cell:hover img { opacity: 1; }
+
+  /* =================== STATS =================== */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    overflow: hidden; background: var(--bg-2);
+  }
+  .stat {
+    padding: 36px 28px;
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .stat:last-child { border-right: none; }
+  .stat .num {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 56px; font-weight: 500;
+    color: var(--ink); letter-spacing: -0.04em; line-height: 1;
+    display: flex; align-items: baseline; gap: 4px;
+  }
+  .stat .num .unit { font-size: 28px; color: var(--accent); }
+  .stat .lbl { font-size: 15px; color: var(--ink); font-weight: 500; }
+  .stat .desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  /* =================== WHY B612 =================== */
+  .why-grid {
+    display: grid; grid-template-columns: 2fr 1fr; gap: 48px; align-items: start;
+  }
+  .why-points { display: flex; flex-direction: column; gap: 32px; }
+  .why-item {
+    display: grid; grid-template-columns: 60px 1fr; gap: 18px; align-items: flex-start;
+    padding-bottom: 32px; border-bottom: 1px solid var(--line);
+  }
+  .why-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .why-item .idx {
+    font-family: "JetBrains Mono", monospace; font-size: 12px;
+    color: var(--accent); letter-spacing: .1em; padding-top: 4px;
+  }
+  .why-item h3 {
+    margin: 0 0 8px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em;
+    font-family: var(--display);
+  }
+  .why-item p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.55; }
+
+  .why-pattern {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--bg-2);
+    min-height: 420px;
+    position: relative; overflow: hidden;
+    display: grid; place-items: center;
+  }
+  .why-pattern .symbol {
+    width: 55%; max-width: 280px; height: auto;
+    opacity: 0.95;
+    filter: drop-shadow(0 10px 40px rgba(109,76,255,0.35));
+  }
+
+  .chains {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 36px;
+  }
+  .chain {
+    font-family: "JetBrains Mono", monospace; font-size: 12px;
+    padding: 6px 12px; border: 1px solid var(--line-2); border-radius: 999px;
+    color: var(--ink-2); letter-spacing: .04em;
+  }
+
+  /* =================== AUDITS =================== */
+  .audits {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+  }
+  .audit {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--bg-2);
+    padding: 24px; display: flex; flex-direction: column; gap: 18px;
+    text-decoration: none; color: inherit;
+    transition: transform .2s ease, border-color .2s ease, background .2s ease;
+  }
+  .audit:hover {
+    transform: translateY(-2px);
+    border-color: var(--line-2);
+    background: var(--bg-3);
+  }
+  .audit-meta {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+  }
+  .audit-meta .severity {
+    padding: 2px 8px; border-radius: 4px;
+    border: 1px solid var(--line-2);
+  }
+  .audit-meta .sev-c { color: #ff8a5b; border-color: rgba(255,138,91,0.3); background: rgba(255,138,91,0.05); }
+  .audit-meta .sev-h { color: #ffcf5b; border-color: rgba(255,207,91,0.3); background: rgba(255,207,91,0.05); }
+  .audit-meta .sev-m { color: #5bdfff; border-color: rgba(91,223,255,0.3); background: rgba(91,223,255,0.05); }
+
+  .audit-logo {
+    height: 84px; border-radius: 10px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    border: 1px solid var(--line);
+    display: grid; place-items: center;
+    color: var(--ink-2); font-weight: 600; font-size: 18px;
+    letter-spacing: .02em;
+  }
+  .audit h3 {
+    margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em;
+    line-height: 1.3;
+    font-family: var(--display);
+  }
+  .audit .desc { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.55; }
+  .audit .foot {
+    margin-top: auto; display: flex; align-items: center; justify-content: space-between;
+    padding-top: 16px; border-top: 1px solid var(--line);
+    font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--muted);
+    letter-spacing: .1em; text-transform: uppercase;
+  }
+  .audit .foot .read {
+    color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px;
+    transition: color .15s;
+  }
+  .audit:hover .foot .read { color: var(--accent); }
+
+  /* =================== MEDIA =================== */
+  .mtabs { display: flex; gap: 6px; margin-bottom: 32px; }
+  .mtab {
+    font-family: inherit; font-size: 13px; font-weight: 500;
+    padding: 8px 16px; border-radius: 999px;
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--line); cursor: pointer;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .mtab.on { color: var(--ink); border-color: var(--line-2); background: var(--bg-2); }
+  .mtab:hover { color: var(--ink-2); }
+
+  .media-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .mcard {
+    border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+    background: var(--bg-2); text-decoration: none; color: inherit;
+    transition: border-color .2s, transform .2s, background .2s;
+    display: flex; flex-direction: column;
+  }
+  .mcard:hover { transform: translateY(-2px); border-color: var(--line-2); background: var(--bg-3); }
+
+  .mcard .thumb {
+    aspect-ratio: 16/9; position: relative; overflow: hidden;
+    background:
+      radial-gradient(ellipse at 30% 30%, rgba(109,76,255,0.25), transparent 60%),
+      radial-gradient(ellipse at 80% 70%, rgba(77,212,224,0.18), transparent 60%),
+      #0e0e14;
+  }
+  .mcard .thumb::after {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000, transparent);
+    -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000, transparent);
+  }
+  .mcard .ptype {
+    position: absolute; top: 14px; left: 14px; z-index: 2;
+    font-family: "JetBrains Mono", monospace; font-size: 10px;
+    letter-spacing: .18em; text-transform: uppercase;
+    background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.16);
+    padding: 4px 10px; border-radius: 999px; backdrop-filter: blur(6px);
+    color: var(--ink-2);
+  }
+  .mcard .ptime {
+    position: absolute; bottom: 14px; right: 14px; z-index: 2;
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    color: var(--ink-2); background: rgba(0,0,0,0.6); padding: 3px 8px; border-radius: 4px;
+  }
+  .mcard .play-fab {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 2;
+    width: 54px; height: 54px; border-radius: 50%;
+    background: rgba(255,255,255,0.92); display: grid; place-items: center;
+    transition: transform .2s, background .2s;
+  }
+  .mcard:hover .play-fab { transform: translate(-50%,-50%) scale(1.06); background: #fff; }
+  .play-fab::after {
+    content: ""; width: 0; height: 0;
+    border-left: 14px solid var(--bg);
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    margin-left: 3px;
+  }
+  .mcard .mbody { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 8px; }
+  .mcard h4 {
+    margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em;
+    line-height: 1.35; font-family: var(--display);
+  }
+  .mcard .mmeta {
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    color: var(--muted); letter-spacing: .08em; text-transform: uppercase;
+  }
+
+  /* =================== CTA BAND =================== */
+  .cta-band {
+    position: relative; overflow: hidden;
+    border-top: 1px solid var(--line);
+    padding: 140px 0;
+    text-align: center;
+  }
+  .cta-band::before {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 50% 60% at 50% 50%, rgba(109,76,255,0.22), transparent 60%);
+    pointer-events: none;
+  }
+  .cta-band .eyebrow { justify-content: center; }
+  .cta-band .eyebrow::before { display: none; }
+  .cta-band h2 {
+    font-family: var(--display);
+    font-size: clamp(48px, 6vw, 88px);
+    line-height: 1; letter-spacing: -0.025em; font-weight: 600;
+    margin: 0 auto 16px; max-width: none;
+    position: relative;
+  }
+  .cta-band p {
+    color: var(--ink-2); font-size: 18px;
+    max-width: 560px; margin: 0 auto 32px;
+    position: relative;
+  }
+  .cta-band .hero-ctas { justify-content: center; margin: 0; position: relative; }
+
+  /* =================== FOOTER =================== */
+  .foot {
+    border-top: 1px solid var(--line);
+    padding: 60px 0 32px;
+  }
+  .foot-grid {
+    display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 48px;
+    padding-bottom: 48px; border-bottom: 1px solid var(--line);
+  }
+  .foot .brand-logo { height: 30px; }
+  .foot-col h5 {
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    letter-spacing: .18em; text-transform: uppercase; color: var(--muted);
+    margin: 0 0 16px; font-weight: 500;
+  }
+  .foot-col ul {
+    list-style: none; padding: 0; margin: 0;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .foot-col a {
+    color: var(--ink-2); text-decoration: none; font-size: 14px;
+    transition: color .15s;
+  }
+  .foot-col a:hover { color: var(--ink); }
+  .foot-blurb {
+    font-size: 14px; color: var(--ink-2);
+    max-width: 320px; line-height: 1.55; margin: 16px 0 0;
+  }
+  .foot-end {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-top: 24px;
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    color: var(--muted); letter-spacing: .08em;
+  }
+
+  /* =================== MOBILE MENU =================== */
+  .nav-burger {
+    display: none;
+    width: 42px; height: 42px; border-radius: 10px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    cursor: pointer; padding: 0;
+    align-items: center; justify-content: center;
+    transition: background .15s ease;
+  }
+  .nav-burger:hover { background: rgba(255,255,255,0.1); }
+  .nav-burger .lines {
+    width: 18px; height: 12px; position: relative;
+  }
+  .nav-burger .lines::before,
+  .nav-burger .lines::after {
+    content: ""; position: absolute; left: 0; right: 0; height: 1.5px;
+    background: var(--ink);
+    transition: transform .25s ease, top .2s ease .05s, opacity .15s ease;
+  }
+  .nav-burger .lines::before { top: 0; }
+  .nav-burger .lines::after  { top: 10px; }
+  body.menu-open .nav-burger .lines::before {
+    top: 5px; transform: rotate(45deg);
+    transition: transform .25s ease .1s, top .2s ease;
+  }
+  body.menu-open .nav-burger .lines::after {
+    top: 5px; transform: rotate(-45deg);
+    transition: transform .25s ease .1s, top .2s ease;
+  }
+
+  .mobile-menu {
+    position: fixed; inset: 0; z-index: 60;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse 70% 50% at 30% 35%, rgba(109,76,255,0.25), transparent 60%),
+      radial-gradient(ellipse 60% 40% at 75% 70%, rgba(77,212,224,0.12), transparent 60%);
+    display: flex; flex-direction: column;
+    padding: 80px var(--pad-x) 40px;
+    opacity: 0; visibility: hidden;
+    transform: translateY(-8px);
+    transition: opacity .25s ease, transform .3s ease, visibility 0s linear .3s;
+  }
+  body.menu-open .mobile-menu {
+    opacity: 1; visibility: visible; transform: translateY(0);
+    transition: opacity .25s ease, transform .3s ease, visibility 0s;
+  }
+  body.menu-open { overflow: hidden; }
+
+  .mobile-menu .mm-pattern {
+    position: absolute; inset: 0;
+    background-image: url('assets/b612-pattern.png');
+    background-size: 700px auto;
+    background-position: center;
+    opacity: 0.08; pointer-events: none;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 30%, transparent 90%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 30%, transparent 90%);
+  }
+  .mobile-menu .mm-links {
+    position: relative;
+    display: flex; flex-direction: column; gap: 4px;
+    margin-top: 24px;
+  }
+  .mobile-menu .mm-links a {
+    font-family: var(--display); font-weight: 600;
+    font-size: clamp(36px, 9vw, 56px);
+    line-height: 1.1; letter-spacing: -0.02em;
+    color: var(--ink); text-decoration: none;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: space-between;
+    transition: color .15s;
+  }
+  .mobile-menu .mm-links a:hover { color: var(--accent); }
+  .mobile-menu .mm-links a .arr {
+    font-family: "JetBrains Mono", monospace; font-weight: 400;
+    font-size: 18px; color: var(--muted);
+  }
+  .mobile-menu .mm-footer {
+    position: relative; margin-top: auto;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .mobile-menu .mm-cta {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 16px 24px; border-radius: 999px;
+    background: var(--accent); color: #fff; text-decoration: none;
+    font-weight: 600; font-size: 16px;
+    transition: background .15s;
+  }
+  .mobile-menu .mm-cta:hover { background: #7d5fff; }
+  .mobile-menu .mm-meta {
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    color: var(--muted); letter-spacing: .12em; text-transform: uppercase;
+    display: flex; justify-content: space-between;
+  }
+
+  /* =================== RESPONSIVE =================== */
+  @media (max-width: 1080px) {
+    .hero-now     { display: none; }
+    .why-grid     { grid-template-columns: 1fr; gap: 40px; }
+    .why-pattern  { min-height: 280px; max-width: 480px; }
+    .audits       { grid-template-columns: repeat(2, 1fr); }
+    .media-grid   { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 860px) {
+    .nav-links  { display: none; }
+    .nav-cta    { display: none; }
+    .nav-burger { display: inline-flex; }
+
+    .section       { padding: 80px 0; }
+    .section-head  { flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 40px; }
+    .logo-strip    { grid-template-columns: repeat(3, 1fr); }
+
+    .stats                                    { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(2)                        { border-right: none; }
+    .stat:nth-child(1), .stat:nth-child(2)    { border-bottom: 1px solid var(--line); }
+    .stat                                     { padding: 28px 22px; }
+    .stat .num                                { font-size: 48px; }
+
+    .foot-grid { grid-template-columns: 1fr 1fr; gap: 32px; }
+    .foot-end  { flex-direction: column; gap: 8px; text-align: center; }
+    .cta-band  { padding: 96px 0; }
+
+    .hero, .hero-inner   { height: 540px; min-height: 540px; }
+    .hero-content        { bottom: 48px; gap: 32px; flex-direction: column; align-items: flex-start; }
+    .hero h1             { font-size: clamp(38px, 9vw, 64px); letter-spacing: -0.02em; }
+    .hero-eyebrow        { margin-bottom: 14px; font-size: 11px; }
+    .hero-ctas           { margin-top: 24px; flex-wrap: wrap; gap: 10px; }
+    .btn                 { padding: 12px 18px; font-size: 14px; }
+    .scroll-cue          { display: none; }
+  }
+  @media (max-width: 600px) {
+    .audits     { grid-template-columns: 1fr; }
+    .media-grid { grid-template-columns: 1fr; }
+    .stats      { grid-template-columns: 1fr; }
+    .stat       { border-right: none; border-bottom: 1px solid var(--line); }
+    .stat:last-child { border-bottom: none; }
+    .logo-strip { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .logo-cell  { height: 64px; padding: 10px 14px; }
+    .foot-grid  { grid-template-columns: 1fr; gap: 28px; padding-bottom: 32px; }
+    .section    { padding: 64px 0; }
+
+    .hero, .hero-inner  { height: 480px; min-height: 480px; }
+    .hero-content       { bottom: 36px; }
+    .hero-ctas .btn     { width: 100%; justify-content: center; }
+    .brand-logo         { height: 22px; }
+    .nav-burger         { width: 38px; height: 38px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- =================== NAV =================== -->
+<nav class="nav" aria-label="Main navigation">
+  <div class="wrap nav-row">
+    <a class="brand" href="#" aria-label="B612 — home">
+      <img class="brand-logo" src="assets/b612-logo.svg" alt="B612"
+           style="filter: brightness(0) invert(1)" />
+    </a>
+
+    <div class="nav-links" role="list">
+      <a href="#about"    role="listitem">About</a>
+      <a href="#research" role="listitem">Research</a>
+      <a href="#audits"   role="listitem">Audits</a>
+      <a href="#media"    role="listitem">Media</a>
+    </div>
+
+    <a class="nav-cta" href="#contact">
+      Request a quote <span class="arr">→</span>
+    </a>
+
+    <button class="nav-burger" id="nav-burger"
+            aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+      <span class="lines" aria-hidden="true"></span>
+    </button>
+  </div>
+</nav>
+
+<!-- =================== MOBILE MENU =================== -->
+<div class="mobile-menu" id="mobile-menu" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Navigation menu">
+  <div class="mm-pattern" aria-hidden="true"></div>
+  <nav class="mm-links" aria-label="Mobile navigation">
+    <a href="#about"    data-mm>About    <span class="arr">→</span></a>
+    <a href="#research" data-mm>Research <span class="arr">→</span></a>
+    <a href="#audits"   data-mm>Audits   <span class="arr">→</span></a>
+    <a href="#media"    data-mm>Media    <span class="arr">→</span></a>
+  </nav>
+  <div class="mm-footer">
+    <a class="mm-cta" href="#contact" data-mm>Request a quote →</a>
+    <div class="mm-meta">
+      <span>B612 Research</span>
+      <span>Zürich · Remote</span>
+    </div>
+  </div>
+</div>
+
+<!-- =================== HERO =================== -->
+<section class="hero" aria-label="Hero">
+  <div class="hero-video"    aria-hidden="true"></div>
+  <div class="hero-grid"     aria-hidden="true"></div>
+  <div class="hero-noise"    aria-hidden="true"></div>
+  <div class="hero-vignette" aria-hidden="true"></div>
+  <div class="hero-watermark" aria-hidden="true"></div>
+
+  <div class="hero-inner">
+    <div class="hero-content">
+      <div class="hero-text">
+        <p class="hero-eyebrow">A web3 security research agency</p>
+        <h1>Security research for the spaces <em>between chains.</em></h1>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="#contact">
+            Request a quote <span class="arr">→</span>
+          </a>
+          <a class="btn btn-ghost" href="#audits">View portfolio</a>
+        </div>
+      </div>
+
+      <aside class="hero-now" aria-label="Active engagements" style="display:none">
+        <div class="label"><span class="live" aria-hidden="true"></span> Active engagements</div>
+        <div class="item">
+          <span class="name">Cross-chain bridge · v3</span>
+          <span class="meta">wk 2 / 6</span>
+        </div>
+        <div class="item">
+          <span class="name">Stablecoin protocol</span>
+          <span class="meta">wk 4 / 5</span>
+        </div>
+        <div class="item">
+          <span class="name">Messaging layer</span>
+          <span class="meta">wk 1 / 8</span>
+        </div>
+      </aside>
+    </div>
+
+    <div class="scroll-cue" aria-hidden="true">
+      <span>scroll</span> <span class="bar"></span>
+    </div>
+  </div>
+</section>
+
+<!-- =================== TRUSTED BY =================== -->
+<section class="trusted" aria-label="Projects secured by our team">
+  <div class="wrap">
+    <p class="trusted-label">Projects secured by our team</p>
+    <div class="logo-strip">
+      <div class="logo-cell">
+        <img src="assets/clients/layerzero.png" alt="LayerZero" style="max-height:28px" />
+      </div>
+      <div class="logo-cell">
+        <img src="assets/clients/tapioca.png" alt="Tapioca" style="max-height:34px" />
+      </div>
+      <div class="logo-cell">
+        <img src="assets/clients/corn.png" alt="Corn" style="max-height:38px" />
+      </div>
+      <div class="logo-cell">
+        <img src="assets/clients/flexy.png" alt="Flexy" style="max-height:34px" />
+      </div>
+      <div class="logo-cell">
+        <img src="assets/clients/prophet.png" alt="Prophet Bots" style="max-height:42px" />
+      </div>
+      <div class="logo-cell">
+        <!-- Sonar stays in colour per design -->
+        <img src="assets/clients/sonar.png" alt="Sonar" class="color" style="max-height:42px" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================== STATS =================== -->
+<section class="section" id="about">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">By the numbers</div>
+        <h2>Four years of careful, technical work.</h2>
+      </div>
+      <p class="lead">B612 is a small research outfit focused on the seams of web3 — bridges, messaging layers, and the integrations that hold cross-chain systems together.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="num">300<span class="unit">+</span></div>
+        <div class="lbl">Vulnerabilities found</div>
+        <div class="desc">Surfaced before deployment across critical infrastructure.</div>
+      </div>
+      <div class="stat">
+        <div class="num">40<span class="unit">+</span></div>
+        <div class="lbl">Audits completed</div>
+        <div class="desc">From stablecoins to bridges, in solo and team formats.</div>
+      </div>
+      <div class="stat">
+        <div class="num">200<span class="unit">k</span></div>
+        <div class="lbl">Lines of code reviewed</div>
+        <div class="desc">Carefully read, line by line, across dozens of codebases.</div>
+      </div>
+      <div class="stat">
+        <div class="num">10<span class="unit">+</span></div>
+        <div class="lbl">Protocols secured</div>
+        <div class="desc">Long-term partners we revisit at every release.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================== WHY B612 =================== -->
+<section class="section" id="research">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Why B612?</div>
+        <h2>Built by<br><span style="color:#fff">Industry-Leading</span> <span style="color:#f4f4f5">Expertise</span></h2>
+      </div>
+      <p class="lead">Founded by an experienced web3 security researcher with a strong track record of providing high-quality security services for leading web3 protocols.</p>
+    </div>
+
+    <div class="why-grid">
+      <div class="why-points">
+        <div class="why-item">
+          <div class="idx">01</div>
+          <div>
+            <h3>Cross-chain specialism</h3>
+            <p>We focus on the messy parts: messaging layers, relayers, oracle integrations, and the seams where chains meet. It's where the real bugs live.</p>
+          </div>
+        </div>
+        <div class="why-item">
+          <div class="idx">02</div>
+          <div>
+            <h3>Public, plain-English reports</h3>
+            <p>Every review ships as a readable report on GitHub — context, threat model, findings, and our reasoning. Not a PDF dump.</p>
+          </div>
+        </div>
+        <div class="why-item">
+          <div class="idx">03</div>
+          <div>
+            <h3>Long-running partnerships</h3>
+            <p>The most useful reviews happen over years, not weeks. We re-engage at every meaningful release and stay on call between them.</p>
+          </div>
+        </div>
+        <div class="why-item">
+          <div class="idx">04</div>
+          <div>
+            <h3>Researcher-led, small team</h3>
+            <p>Engagements are scoped to fit the right researcher for the work — never sized to fill a bench. Quality compounds; headcount doesn't.</p>
+          </div>
+        </div>
+        <div class="chains" aria-label="Chains we work on">
+          <span class="chain">Ethereum</span>
+          <span class="chain">Arbitrum</span>
+          <span class="chain">BSC</span>
+          <span class="chain">zkSync</span>
+          <span class="chain">Berachain</span>
+          <span class="chain">+ more</span>
+        </div>
+      </div>
+
+      <aside class="why-pattern" aria-hidden="true">
+        <img class="symbol" src="assets/b612-symbol.svg" alt="" />
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- =================== AUDITS =================== -->
+<section class="section" id="audits">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Featured audits</div>
+        <h2>Selected reviews from the last 18 months.</h2>
+      </div>
+      <a class="btn btn-ghost" href="#" style="background:transparent">
+        Full portfolio <span class="arr">→</span>
+      </a>
+    </div>
+
+    <div class="audits">
+      <a class="audit" href="#">
+        <div class="audit-meta">
+          <span>Bridge · 2025</span>
+          <span class="severity sev-c">Critical · 2</span>
+        </div>
+        <div class="audit-logo">LayerZero V2</div>
+        <h3>Cross-chain messaging review</h3>
+        <p class="desc">Full review of v2 endpoint, ULN settings, and the executor handover path. Surfaced two critical replay surfaces.</p>
+        <div class="foot"><span>14 findings</span><span class="read">Read report →</span></div>
+      </a>
+
+      <a class="audit" href="#">
+        <div class="audit-meta">
+          <span>OFT · 2025</span>
+          <span class="severity sev-h">High · 3</span>
+        </div>
+        <div class="audit-logo">Tapioca DAO</div>
+        <h3>Omnichain stablecoin review</h3>
+        <p class="desc">Reviewed the mint/burn paths and the rebasing OFT extensions, including upgrade hooks across 7 chains.</p>
+        <div class="foot"><span>22 findings</span><span class="read">Read report →</span></div>
+      </a>
+
+      <a class="audit" href="#">
+        <div class="audit-meta">
+          <span>OFT · 2024</span>
+          <span class="severity sev-m">Medium · 4</span>
+        </div>
+        <div class="audit-logo">Bitcorn</div>
+        <h3>OFT deployment review</h3>
+        <p class="desc">Pre-launch review of token deployment and the cross-chain bridge integration with focus on supply invariants.</p>
+        <div class="foot"><span>9 findings</span><span class="read">Read report →</span></div>
+      </a>
+
+      <a class="audit" href="#">
+        <div class="audit-meta">
+          <span>Router · 2024</span>
+          <span class="severity sev-h">High · 1</span>
+        </div>
+        <div class="audit-logo">Gasbot V2</div>
+        <h3>Gas-abstraction router</h3>
+        <p class="desc">Reviewed the off-chain executor protocol, payment settlement, and the recovery flow under partial-failure conditions.</p>
+        <div class="foot"><span>11 findings</span><span class="read">Read report →</span></div>
+      </a>
+
+      <a class="audit" href="#">
+        <div class="audit-meta">
+          <span>Router · 2024</span>
+          <span class="severity sev-m">Medium · 2</span>
+        </div>
+        <div class="audit-logo">Prophet</div>
+        <h3>Solver routing protocol</h3>
+        <p class="desc">Reviewed competitive solver routing including the dispute layer and reputation accounting for misbehaving solvers.</p>
+        <div class="foot"><span>8 findings</span><span class="read">Read report →</span></div>
+      </a>
+
+      <a class="audit" href="#">
+        <div class="audit-meta">
+          <span>DEX · 2024</span>
+          <span class="severity sev-c">Critical · 1</span>
+        </div>
+        <div class="audit-logo">Sonar · PING</div>
+        <h3>Order-book DEX review</h3>
+        <p class="desc">On-chain order book with a privileged matcher. Surfaced a critical balance-confusion bug in the settlement path.</p>
+        <div class="foot"><span>17 findings</span><span class="read">Read report →</span></div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- =================== MEDIA =================== -->
+<section class="section" id="media">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Writing &amp; talks</div>
+        <h2>What we've been thinking about lately.</h2>
+      </div>
+      <p class="lead">Most of our research lives in our reports, but the broader themes get written up here.</p>
+    </div>
+
+    <div class="mtabs" role="tablist" aria-label="Media type filter">
+      <button class="mtab on"  role="tab" aria-selected="true"  data-filter="all">All</button>
+      <button class="mtab"     role="tab" aria-selected="false" data-filter="podcast">Podcasts</button>
+      <button class="mtab"     role="tab" aria-selected="false" data-filter="case-study">Case studies</button>
+      <button class="mtab"     role="tab" aria-selected="false" data-filter="writeup">Bug bounty writeups</button>
+    </div>
+
+    <div class="media-grid">
+      <a class="mcard" href="#" data-type="podcast">
+        <div class="thumb">
+          <span class="ptype">Podcast</span>
+          <div class="play-fab" aria-hidden="true"></div>
+          <span class="ptime">28:14</span>
+        </div>
+        <div class="mbody">
+          <div class="mmeta">Mar 2026 · ETHDenver</div>
+          <h4>Bridges, replays, and the long tail of message-layer bugs.</h4>
+        </div>
+      </a>
+
+      <a class="mcard" href="#" data-type="case-study">
+        <div class="thumb">
+          <span class="ptype">Case Study</span>
+        </div>
+        <div class="mbody">
+          <div class="mmeta">Feb 2026 · 12 min read</div>
+          <h4>Anatomy of a cross-chain exploit: a slow post-mortem.</h4>
+        </div>
+      </a>
+
+      <a class="mcard" href="#" data-type="podcast">
+        <div class="thumb">
+          <span class="ptype">Podcast</span>
+          <div class="play-fab" aria-hidden="true"></div>
+          <span class="ptime">18:02</span>
+        </div>
+        <div class="mbody">
+          <div class="mmeta">Jan 2026 · LayerZero Summit</div>
+          <h4>How we audit: a walkthrough of our methodology.</h4>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- =================== CTA =================== -->
+<section class="cta-band" id="contact">
+  <div class="wrap">
+    <div class="eyebrow">Get in touch</div>
+    <h2>Convinced yet?</h2>
+    <p>Hackers never sleep, but neither do we. Let's get your smart contracts secured.</p>
+    <div class="hero-ctas">
+      <a class="btn btn-primary" href="#">Book a review <span class="arr">→</span></a>
+      <a class="btn btn-ghost"   href="#">Get a quote</a>
+    </div>
+  </div>
+</section>
+
+<!-- =================== FOOTER =================== -->
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-col">
+        <a class="brand" href="#" aria-label="B612 — home">
+          <img class="brand-logo" src="assets/b612-logo.svg" alt="B612"
+               style="filter: brightness(0) invert(1)" />
+        </a>
+        <p class="foot-blurb">A small research outfit auditing the cross-chain systems holding web3 together. Based in Zürich, working remote.</p>
+      </div>
+
+      <div class="foot-col">
+        <h5>Work</h5>
+        <ul>
+          <li><a href="#audits">Featured audits</a></li>
+          <li><a href="#">Full portfolio</a></li>
+          <li><a href="#">Methodology</a></li>
+        </ul>
+      </div>
+
+      <div class="foot-col">
+        <h5>Writing</h5>
+        <ul>
+          <li><a href="#media">Articles</a></li>
+          <li><a href="#media">Talks</a></li>
+          <li><a href="#">Reports</a></li>
+        </ul>
+      </div>
+
+      <div class="foot-col">
+        <h5>Contact</h5>
+        <ul>
+          <li><a href="#">Telegram ↗</a></li>
+          <li><a href="#">GitHub ↗</a></li>
+          <li><a href="#">X / Twitter ↗</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="foot-end">
+      <span>© B612 RESEARCH · 2022–2026</span>
+      <span>v.4.2 · ZÜRICH</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  /* ============ Mobile menu ============ */
+  const burger = document.getElementById('nav-burger');
+  const menu   = document.getElementById('mobile-menu');
+
+  function setMenu(open) {
+    document.body.classList.toggle('menu-open', open);
+    burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    burger.setAttribute('aria-label',    open ? 'Close menu' : 'Open menu');
+    menu.setAttribute('aria-hidden',     open ? 'false' : 'true');
+  }
+
+  burger.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+  menu.querySelectorAll('[data-mm]').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+
+  /* ============ Media tabs ============ */
+  const tabs  = document.querySelectorAll('.mtab');
+  const cards = document.querySelectorAll('.mcard');
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => { t.classList.remove('on'); t.setAttribute('aria-selected', 'false'); });
+      tab.classList.add('on');
+      tab.setAttribute('aria-selected', 'true');
+
+      const filter = tab.dataset.filter;
+      cards.forEach(card => {
+        card.style.display = (filter === 'all' || card.dataset.type === filter) ? '' : 'none';
+      });
+    });
+  });
+</script>
+
+</body>
+</html>
